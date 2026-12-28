@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generatore di frequenze — esplorazione sonora</title>
+<style>
+  :root {
+    --bg: #10131a;
+    --panel: #1a1f2b;
+    --panel2: #232a3a;
+    --text: #e6e9f0;
+    --muted: #9aa4b8;
+    --accent: #4da3ff;
+    --accent2: #ffb84d;
+    --danger: #ff6b6b;
+    --ok: #4dd08a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 16px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid #2b3345;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .row + .row { margin-top: 12px; }
+  label { font-size: 0.9rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  input[type="number"] {
+    width: 90px; background: var(--panel2); color: var(--text);
+    border: 1px solid #38415a; border-radius: 8px; padding: 6px 8px; font-size: 0.9rem;
+  }
+  select {
+    background: var(--panel2); color: var(--text); border: 1px solid #38415a;
+    border-radius: 8px; padding: 8px 10px; font-size: 0.9rem; width: 100%;
+  }
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid #38415a;
+    border-radius: 10px; padding: 10px 16px; font-size: 0.95rem; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  button:hover { background: #2c3549; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
+  button.primary:hover { background: #66b0ff; }
+  button.stop { background: var(--danger); border-color: var(--danger); color: #1a0606; font-weight: 600; }
+  button.stop:hover { background: #ff8585; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .readout {
+    font-variant-numeric: tabular-nums;
+    background: var(--panel2);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.95rem;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .readout strong { color: var(--accent); font-weight: 600; }
+  .readout .beat strong { color: var(--accent2); }
+  .status { font-size: 0.9rem; color: var(--muted); }
+  .status.on { color: var(--ok); }
+  .warn {
+    background: #2a1e1e;
+    border: 1px solid #5a2b2b;
+    color: #ffd7d7;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.88rem;
+  }
+  .warn strong { color: #ff9b9b; }
+  details {
+    background: var(--panel2);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-top: 4px;
+  }
+  summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+  details p { font-size: 0.9rem; color: var(--muted); margin: 10px 0 0; }
+  details ul { font-size: 0.9rem; color: var(--muted); margin: 8px 0 0; padding-left: 20px; }
+  .timerbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .timerbtns button { padding: 8px 12px; font-size: 0.85rem; }
+  .timerbtns button.active { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
+  @media (max-width: 520px) {
+    .grid2 { grid-template-columns: 1fr; }
+    body { padding: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Generatore di frequenze</h1>
+  <div class="sub">Strumento di esplorazione sonora e rilassamento. Non apre i sensi, non rende visibili UAP: nessuna frequenza ha effetti del genere documentati.</div>
+
+  <div class="card">
+    <label for="preset">Preset</label>
+    <select id="preset">
+      <!-- Frequenze di default scelte dallo sviluppatore: valori comuni e innocui, modificabili a mano -->
+      <option value="pure">Tono puro (440 Hz)</option>
+      <option value="binaural">Battimento binaurale lento (200 / 204 Hz)</option>
+      <option value="noise">Rumore di fondo con modulazione lenta</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <div class="grid2">
+      <div>
+        <label for="freqL">Frequenza canale sinistro (Hz)</label>
+        <input type="range" id="freqL" min="20" max="1200" step="1" value="440">
+        <div class="row" style="margin-top:6px">
+          <input type="number" id="freqLnum" min="20" max="1200" step="1" value="440">
+          <span class="status">Hz</span>
+        </div>
+      </div>
+      <div>
+        <label for="freqR">Frequenza canale destro (Hz)</label>
+        <input type="range" id="freqR" min="20" max="1200" step="1" value="440">
+        <div class="row" style="margin-top:6px">
+          <input type="number" id="freqRnum" min="20" max="1200" step="1" value="440">
+          <span class="status">Hz</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:16px">
+      <div style="flex:1; min-width:200px">
+        <label for="vol">Volume</label>
+        <input type="range" id="vol" min="0" max="100" step="1" value="30">
+      </div>
+      <div style="min-width:80px; text-align:right">
+        <span class="status" id="volLabel">30%</span>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:16px">
+      <div style="flex:1; min-width:200px">
+        <label for="noiseLevel">Rumore di fondo (solo preset rumore)</label>
+        <input type="range" id="noiseLevel" min="0" max="100" step="1" value="40">
+      </div>
+      <div style="min-width:80px; text-align:right">
+        <span class="status" id="noiseLabel">40%</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="readout">
+      <span>Sinistro: <strong id="outL">440</strong> Hz</span>
+      <span>Destro: <strong id="outR">440</strong> Hz</span>
+      <span class="beat">Battimento: <strong id="outBeat">0</strong> Hz</span>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button id="btnStart" class="primary">Avvia</button>
+      <button id="btnStop" class="stop" disabled>Ferma</button>
+      <span class="status" id="status">Fermo</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>Spegnimento automatico</label>
+    <div class="timerbtns" id="timerBtns">
+      <button data-min="0" class="active">Nessuno</button>
+      <button data-min="5">5 min</button>
+      <button data-min="10">10 min</button>
+      <button data-min="15">15 min</button>
+    </div>
+    <div class="status" id="timerStatus" style="margin-top:10px">Timer disattivato.</div>
+  </div>
+
+  <div class="warn">
+    <strong>Avvertenze.</strong> Usa le cuffie per i battimenti binaurali. Tieni il volume basso: un ascolto prolungato ad alto volume danneggia l'udito. Non usare durante la guida o attività che richiedono attenzione. Non usare se hai epilessia fotosensibile o problemi uditivi, o in caso di dubbi chiedi a un medico. Gli effetti percepiti sono soggettivi: al massimo rilassamento o alterazione dell'attenzione, non esperienze sensoriali straordinarie.
+  </div>
+
+  <details>
+    <summary>Come funziona / Avvertenze estese</summary>
+    <p>Questa app genera suoni tramite la Web Audio API del browser. Un <strong>tono puro</strong> è una singola onda sinusoidale a una frequenza fissa. Un <strong>battimento binaurale</strong> nasce quando al canale sinistro e a quello destro arrivano due frequenze leggermente diverse: l'orecchio percepisce una pulsazione lenta pari alla differenza tra le due (per esempio 200 Hz e 204 Hz producono un battimento di 4 Hz). Il <strong>rumore di fondo</strong> è un segnale casuale, eventualmente modulato lentamente per creare un effetto di onde.</p>
+    <p>Quello che questi suoni fanno, per quanto è documentato, è al massimo favorire rilassamento, modificare l'attenzione o suggestionare chi ascolta. Non esistono prove scientifiche che una frequenza "apra i sensi", potenzi la vista o renda visibili UAP. Il progetto CE5 di Steven Greer è una pratica soggettiva e non verificata: questa app non la riproduce come tecnologia, ma offre solo un ambiente sonoro che chi vuole può usare come contesto suggestivo.</p>
+    <ul>
+      <li>Usa le cuffie per i battimenti binaurali: senza separazione stereo il battimento non si percepisce.</li>
+      <li>Tieni il volume basso e fai pause: l'ascolto prolungato ad alto volume danneggia l'udito.</li>
+      <li>Non usare durante la guida o attività che richiedono attenzione.</li>
+      <li>Non usare in caso di epilessia fotosensibile, problemi uditivi o dubbi medici senza parere professionale.</li>
+      <li>Gli effetti percepiti sono soggettivi e non riproducibili in modo affidabile.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Riferimenti DOM
+  const presetSel = document.getElementById("preset");
+  const freqL = document.getElementById("freqL");
+  const freqR = document.getElementById("freqR");
+  const freqLnum = document.getElementById("freqLnum");
+  const freqRnum = document.getElementById("freqRnum");
+  const vol = document.getElementById("vol");
+  const volLabel = document.getElementById("volLabel");
+  const noiseLevel = document.getElementById("noiseLevel");
+  const noiseLabel = document.getElementById("noiseLabel");
+  const outL = document.getElementById("outL");
+  const outR = document.getElementById("outR");
+  const outBeat = document.getElementById("outBeat");
+  const btnStart = document.getElementById("btnStart");
+  const btnStop = document.getElementById("btnStop");
+  const status = document.getElementById("status");
+  const timerBtns = document.getElementById("timerBtns");
+  const timerStatus = document.getElementById("timerStatus");
+
+  // Stato audio
+  let ctx = null;
+  let oscL = null;
+  let oscR = null;
+  let gainL = null;
+  let gainR = null;
+  let masterGain = null;
+  let noiseSource = null;
+  let noiseGain = null;
+  let noiseFilter = null;
+  let noiseModulator = null;
+  let noiseModGain = null;
+  let running = false;
+  let timerMinutes = 0;
+  let timerHandle = null;
+  let timerEnd = 0;
+
+  function clamp(v, min, max) {
+    v = Number(v);
+    if (isNaN(v)) return min;
+    return Math.min(max, Math.max(min, v));
+  }
+
+  function updateReadouts() {
+    const l = clamp(freqL.value, 20, 1200);
+    const r = clamp(freqR.value, 20, 1200);
+    outL.textContent = Math.round(l);
+    outR.textContent = Math.round(r);
+    outBeat.textContent = Math.abs(Math.round(r) - Math.round(l));
+    volLabel.textContent = vol.value + "%";
+    noiseLabel.textContent = noiseLevel.value + "%";
+  }
+
+  function syncPair(rangeEl, numEl) {
+    rangeEl.addEventListener("input", function () {
+      numEl.value = rangeEl.value;
+      updateReadouts();
+      applyFrequencies();
+    });
+    numEl.addEventListener("input", function () {
+      const v = clamp(numEl.value, 20, 1200);
+      rangeEl.value = v;
+      updateReadouts();
+      applyFrequencies();
+    });
+  }
+  syncPair(freqL, freqLnum);
+  syncPair(freqR, freqRnum);
+
+  vol.addEventListener("input", function () {
+    updateReadouts();
+    if (masterGain && ctx) {
+      masterGain.gain.setTargetAtTime(vol.value / 100, ctx.currentTime, 0.02);
+    }
+  });
+
+  noiseLevel.addEventListener("input", function () {
+    updateReadouts();
+    if (noiseGain && ctx) {
+      noiseGain.gain.setTargetAtTime((noiseLevel.value / 100) * 0.35, ctx.currentTime, 0.05);
+    }
+  });
+
+  function applyFrequencies() {
+    if (!ctx) return;
+    const l = clamp(freqL.value, 20, 1200);
+    const r = clamp(freqR.value, 20, 1200);
+    if (oscL) oscL.frequency.setTargetAtTime(l, ctx.currentTime, 0.02);
+    if (oscR) oscR.frequency.setTargetAtTime(r, ctx.currentTime, 0.02);
+  }
+
+  function ensureContext() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+    }
+    if (ctx.state === "suspended") ctx.resume();
+  }
+
+  function buildGraph() {
+    // Master
+    masterGain = ctx.createGain();
+    masterGain.gain.value = vol.value / 100;
+    masterGain.connect(ctx.destination);
+
+    // Canali oscillatori (uno per orecchio)
+    oscL = ctx.createOscillator();
+    oscR = ctx.createOscillator();
+    oscL.type = "sine";
+    oscR.type = "sine";
+    oscL.frequency.value = clamp(freqL.value, 20, 1200);
+    oscR.frequency.value = clamp(freqR.value, 20, 1200);
+
+    gainL = ctx.createGain();
+    gainR = ctx.createGain();
+    gainL.gain.value = 0.5;
+    gainR.gain.value = 0.5;
+
+    // Panner stereo: sinistra e destra separate
+    const panL = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    const panR = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+
+    if (panL && panR) {
+      panL.pan.value = -1;
+      panR.pan.value = 1;
+      oscL.connect(gainL).connect(panL).connect(masterGain);
+      oscR.connect(gainR).connect(panR).connect(masterGain);
+    } else {
+      // Fallback: fusione mono
+      oscL.connect(gainL).connect(masterGain);
+      oscR.connect(gainR).connect(masterGain);
+    }
+
+    // Rumore (sempre costruito, il livello decide se si sente)
+    const bufferSize = 2 * ctx.sampleRate;
+    const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    noiseSource = ctx.createBufferSource();
+    noiseSource.buffer = noiseBuffer;
+    noiseSource.loop = true;
+
+    noiseFilter = ctx.createBiquadFilter();
+    noiseFilter.type = "lowpass";
+    noiseFilter.frequency.value = 800;
+
+    noiseGain = ctx.createGain();
+    noiseGain.gain.value = 0; // parte muto
+
+    // Modulazione lenta del rumore (effetto onde)
+    noiseModulator = ctx.createOscillator();
+    noiseModulator.type = "sine";
+    noiseModulator.frequency.value = 0.1; // 0.1 Hz = ciclo di 10 secondi
+    noiseModGain = ctx.createGain();
+    noiseModGain.gain.value = 0.15;
+    noiseModulator.connect(noiseModGain).connect(noiseGain.gain);
+
+    noiseSource.connect(noiseFilter).connect(noiseGain).connect(masterGain);
+  }
+
+  function start() {
+    ensureContext();
+    if (running) return;
+    buildGraph();
+    oscL.start();
+    oscR.start();
+    noiseSource.start();
+    noiseModulator.start();
+    running = true;
+    btnStart.disabled = true;
+    btnStop.disabled = false;
+    status.textContent = "In riproduzione";
+    status.classList.add("on");
+    applyPreset(presetSel.value, true);
+    if (timerMinutes > 0) startTimer(timerMinutes);
+  }
+
+  function stop() {
+    if (!running) return;
+    try {
+      if (oscL) oscL.stop();
+      if (oscR) oscR.stop();
+      if (noiseSource) noiseSource.stop();
+      if (noiseModulator) noiseModulator.stop();
+    } catch (e) { /* già fermati */ }
+    oscL = oscR = noiseSource = noiseModulator = null;
+    gainL = gainR = masterGain = noiseGain = noiseFilter = noiseModGain = null;
+    running = false;
+    btnStart.disabled = false;
+    btnStop.disabled = true;
+    status.textContent = "Fermo";
+    status.classList.remove("on");
+    stopTimer();
+  }
+
+  function applyPreset(name, fromStart) {
+    if (name === "pure") {
+      freqL.value = 440; freqLnum.value = 440;
+      freqR.value = 440; freqRnum.value = 440;
+      if (noiseGain && ctx) noiseGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    } else if (name === "binaural") {
+      freqL.value = 200; freqLnum.value = 200;
+      freqR.value = 204; freqRnum.value = 204;
+      if (noiseGain && ctx) noiseGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    } else if (name === "noise") {
+      freqL.value = 180; freqLnum.value = 180;
+      freqR.value = 183; freqRnum.value = 183;
+      if (noiseGain && ctx) {
+        noiseGain.gain.setTargetAtTime((noiseLevel.value / 100) * 0.35, ctx.currentTime, 0.05);
+      }
+    }
+    updateReadouts();
+    applyFrequencies();
+  }
+
+  presetSel.addEventListener("change", function () {
+    applyPreset(presetSel.value, false);
+  });
+
+  // Timer
+  function startTimer(minutes) {
+    stopTimer();
+    timerEnd = Date.now() + minutes * 60 * 1000;
+    timerStatus.textContent = "Spegnimento tra " + minutes + " min.";
+    timerHandle = setInterval(function () {
+      const left = timerEnd - Date.now();
+      if (left <= 0) {
+        stopTimer();
+        stop();
+        timerStatus.textContent = "Timer scaduto: riproduzione fermata.";
+        return;
+      }
+      const m = Math.floor(left / 60000);
+      const s = Math.floor((left % 60000) / 1000);
+      timerStatus.textContent = "Spegnimento tra " + m + ":" + (s < 10 ? "0" : "") + s;
+    }, 500);
+  }
+
+  function stopTimer() {
+    if (timerHandle) {
+      clearInterval(timerHandle);
+      timerHandle = null;
+    }
+  }
+
+  timerBtns.addEventListener("click", function (e) {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    timerMinutes = Number(btn.dataset.min) || 0;
+    Array.from(timerBtns.querySelectorAll("button")).forEach(function (b) {
+      b.classList.toggle("active", b === btn);
+    });
+    if (timerMinutes === 0) {
+      stopTimer();
+      timerStatus.textContent = "Timer disattivato.";
+    } else if (running) {
+      startTimer(timerMinutes);
+    } else {
+      timerStatus.textContent = "Timer impostato a " + timerMinutes + " min (parte con Avvia).";
+    }
+  });
+
+  btnStart.addEventListener("click", start);
+  btnStop.addEventListener("click", stop);
+
+  // Inizializzazione
+  updateReadouts();
+})();
+</script>
+</body>
+</html>
